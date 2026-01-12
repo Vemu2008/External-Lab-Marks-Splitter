@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Marks Splitter (Rainbow 3D Background with Center Logo)</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    body {
+      text-align: center;
+      margin: 0;
+      font-family: Arial, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(-45deg, red, orange, yellow, green, blue, indigo, violet);
+      background-size: 1400% 1400%;
+      transition: all 0.3s ease;
+    }
+
+    body.animate-bg {
+      animation: rainbowBG 10s ease infinite;
+    }
+
+    @keyframes rainbowBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    h2 {
+      color: #fff;
+      text-shadow: 2px 2px 5px #000;
+      margin-bottom: 10px;
+      z-index: 1;
+    }
+
+    p {
+      color: #fff;
+      text-shadow: 1px 1px 3px #000;
+      margin-bottom: 20px;
+      z-index: 1;
+    }
+
+    /* Center logo normally on page */
+    #logo {
+      width: 200px; /* adjust size */
+      height: auto;
+      margin: 20px 0;
+      z-index: 1;
+      transition: transform 0.3s ease;
+    }
+
+    #logo:hover {
+      transform: scale(1.1);
+    }
+
+    input[type="file"], button {
+      padding: 12px 20px;
+      font-size: 16px;
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      margin: 10px;
+      transition: all 0.3s ease;
+      background-color: rgba(255,255,255,0.2);
+      color: #fff;
+      text-shadow: 1px 1px 2px #000;
+    }
+
+    input[type="file"]:hover, button:hover {
+      box-shadow: 0 0 20px #fff, 0 0 30px #ff0, 0 0 40px #0ff;
+      transform: scale(1.1);
+    }
+
+    button {
+      background-color: rgba(0,0,0,0.4);
+    }
+  </style>
+</head>
+<body>
+  <h2>External lab Marks Splitter (CSE- Allied)</h2>
+  <p>Upload Excel with columns: slno, rollno / rollnumber, marks / final_marks</p>
+
+  <!-- Center Logo normally -->
+  <img id="logo" src="https://universitykart.b-cdn.net/Content/upload/admin/ojqijync.4wz.jpg" alt="VEMU Institute of Technology Logo">
+
+  <input type="file" id="upload" accept=".xlsx,.xls">
+  <br>
+  <button id="splitBtn" onclick="splitMarks()">Upload & Split</button>
+
+  <script>
+    // Rainbow background animation on hover
+    const body = document.body;
+    const hoverElements = [document.getElementById('upload'), document.getElementById('splitBtn')];
+
+    hoverElements.forEach(el => {
+      el.addEventListener('mouseenter', () => body.classList.add('animate-bg'));
+      el.addEventListener('mouseleave', () => body.classList.remove('animate-bg'));
+    });
+
+    // Marks splitting logic
+    function splitMarks() {
+      const file = document.getElementById("upload").files[0];
+      if (!file) { alert("Please upload Excel file"); return; }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: 0 });
+
+        if (rows.length === 0) { alert("Excel is empty!"); return; }
+
+        const marksKey = Object.keys(rows[0]).find(k => k.trim().toLowerCase() === "final_marks" || k.trim().toLowerCase() === "marks");
+        if (!marksKey) { alert("Cannot find 'marks' or 'final_marks' column."); return; }
+
+        const rollKey = Object.keys(rows[0]).find(k => k.trim().toLowerCase() === "rollnumber" || k.trim().toLowerCase() === "roll no");
+        if (!rollKey) { alert("Cannot find 'rollno' column."); return; }
+
+        const slnoKey = Object.keys(rows[0]).find(k => k.trim().toLowerCase() === "sno" || k.trim().toLowerCase() === "slno");
+
+        rows.forEach(row => {
+          const finalMarks = Number(row[marksKey]) || 0;
+          const writeup = Math.round(finalMarks * 30 / 70);
+          const execution = Math.round(finalMarks * 30 / 70);
+          const viva = finalMarks - (writeup + execution);
+
+          row["writeup"] = writeup;
+          row["execution"] = execution;
+          row["viva"] = viva;
+
+          row["slno"] = row[slnoKey] || row["slno"] || "";
+          row["rollno"] = row[rollKey];
+          row["marks"] = finalMarks;
+
+          if (slnoKey && slnoKey !== "slno") delete row[slnoKey];
+          if (rollKey !== "rollno") delete row[rollKey];
+          if (marksKey !== "marks") delete row[marksKey];
+        });
+
+        const finalCols = ["slno","rollno","marks","writeup","execution","viva"];
+        const newSheet = XLSX.utils.json_to_sheet(rows, { header: finalCols });
+        const newBook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(newBook, newSheet, "Split_Marks");
+        XLSX.writeFile(newBook, "split_marks.xlsx");
+        alert("Marks splitting done! Download started.");
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+  </script>
+</body>
+</html>
